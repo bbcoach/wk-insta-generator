@@ -16,10 +16,16 @@ function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
 function drawSlot(i,forExport){
   const s=LAYOUTS[state.layout].slots[i],p=state.photos[i];
   if(!p.bmp&&forExport)return;
+  // Schlagschatten (Photoshop: Multiplizieren, schwarz, 26 %, 30°, Abstand 29, Überfüllen 24 %, Größe 34 – Dokument 2x so groß wie hier)
+  const K=0.5,SD=29*K,SZ=34*K,SP=0.24*SZ,ang=30*Math.PI/180;
   ctx.save();
-  ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=18;ctx.shadowOffsetY=4;
-  ctx.fillStyle='#fff';rr(s.x,s.y,s.w,s.h,16);ctx.fill();
+  ctx.globalCompositeOperation='multiply';
+  ctx.shadowColor='rgba(0,0,0,.26)';ctx.shadowBlur=SZ;
+  ctx.shadowOffsetX=1e4-Math.cos(ang)*SD;ctx.shadowOffsetY=Math.sin(ang)*SD;
+  ctx.fillStyle='#000';rr(s.x-SP-1e4,s.y-SP,s.w+2*SP,s.h+2*SP,16+SP);ctx.fill();
   ctx.restore();
+  // Kontur (außen, 20 px bei doppelter Auflösung = 10 px, Weiß, 100 %)
+  ctx.fillStyle='#fff';rr(s.x,s.y,s.w,s.h,16);ctx.fill();
   const ix=s.x+B,iy=s.y+B,iw=s.w-2*B,ih=s.h-2*B;
   ctx.save();rr(ix,iy,iw,ih,8);ctx.clip();
   if(p.bmp){
