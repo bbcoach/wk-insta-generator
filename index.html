@@ -19,22 +19,38 @@
 <main>
   <section class="preview">
     <canvas id="cv" width="1600" height="2000"></canvas>
-    <p class="hint" id="hint">Foto antippen · ziehen = verschieben · zwei Finger / Regler = zoomen</p>
+    <div class="seg modes" id="modes">
+      <button data-m="img" class="on">✋ Bildausschnitt</button>
+      <button data-m="tile">⤢ Kachel verschieben / Größe</button>
+    </div>
+    <p class="hint" id="hint"></p>
   </section>
 
   <section class="panel">
     <h2>Layout</h2>
     <div class="seg" id="layouts">
-      <button data-l="three" class="on">3 Fotos</button>
-      <button data-l="two">2 Fotos</button>
-      <button data-l="one">1 Foto</button>
+      <button data-l="one">1</button>
+      <button data-l="two">2</button>
+      <button data-l="three" class="on">3</button>
+      <button data-l="four">4</button>
     </div>
 
     <h2>Fotos</h2>
     <div class="slots" id="slots"></div>
     <div class="row">
       <label>Zoom <input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label>
-      <button id="rm" class="ghost">Entfernen</button>
+      <button id="rm" class="ghost">Foto entf.</button>
+    </div>
+    <h2>Gewählte Kachel</h2>
+    <div class="tools">
+      <button id="swapL" class="ghost" title="Foto mit vorheriger Kachel tauschen">◀ Tauschen</button>
+      <button id="swapR" class="ghost" title="Foto mit nächster Kachel tauschen">Tauschen ▶</button>
+      <button id="front" class="ghost">Nach vorne</button>
+      <button id="back" class="ghost">Nach hinten</button>
+      <button id="smaller" class="ghost">Kleiner −</button>
+      <button id="bigger" class="ghost">Größer +</button>
+      <button id="delTile" class="ghost">Kachel löschen</button>
+      <button id="addTile" class="ghost">Kachel +</button>
     </div>
     <input type="file" id="file" accept="image/*" hidden>
 

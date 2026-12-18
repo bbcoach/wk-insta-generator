@@ -1,21 +1,28 @@
 'use strict';
-const W=1600,H=2000,B=10; // Canvas, Rahmenstärke
-// Rahmen-Positionen (außen) – aus der Vorlage vermessen
-const LAYOUTS={
-  three:{slots:[{x:101,y:255,w:1392,h:920},{x:638,y:1100,w:874,h:588},{x:67,y:1168,w:741,h:497}],order:[0,1,2]},
-  two:{slots:[{x:101,y:255,w:1392,h:920},{x:638,y:1100,w:874,h:588}],order:[0,1]},
-  one:{slots:[{x:101,y:255,w:1392,h:1420}],order:[0]}
+const W=1600,H=2000,B=10,MAX=4,MIN=170; // Canvas, Rahmenstärke, max. Kacheln, Mindestgröße
+// Start-Layouts (Rahmen außen) – 3 Fotos entspricht der Vorlage
+const PRESETS={
+  one:[{x:101,y:255,w:1392,h:1420}],
+  two:[{x:101,y:255,w:1392,h:920},{x:638,y:1100,w:874,h:588}],
+  three:[{x:101,y:255,w:1392,h:920},{x:638,y:1100,w:874,h:588},{x:67,y:1168,w:741,h:497}],
+  four:[{x:101,y:255,w:1392,h:780},{x:101,y:1090,w:440,h:540},{x:577,y:1090,w:440,h:540},{x:1053,y:1090,w:440,h:540}]
 };
 const TITLE={x:92,maxW:1416,size:97,line:108,subBase:1936,subSize:50};
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
-const state={layout:'three',active:0,photos:[{},{},{}]}; // {bmp,zoom,ox,oy}
+const state={layout:'three',active:0,mode:'img',tiles:[],order:[]}; // tile: {x,y,w,h,bmp,zoom,ox,oy,thumb}
 const bg=new Image();bg.src='bg.jpg';
+function applyPreset(name){
+  const P=PRESETS[name];state.layout=name;
+  state.tiles=P.map((r,i)=>({...(state.tiles[i]||{zoom:1,ox:0,oy:0}),...r}));
+  state.order=P.map((_,i)=>i);if(state.active>=P.length)state.active=0;
+}
+const cur=()=>state.tiles[state.active];
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
-function drawSlot(i,forExport){
-  const s=LAYOUTS[state.layout].slots[i],p=state.photos[i];
-  if(!p.bmp&&forExport)return;
+function drawTile(i,forExport){
+  const s=state.tiles[i];
+  if(!s.bmp&&forExport)return;
   // Schlagschatten (Photoshop: Multiplizieren, schwarz, 26 %, 30°, Abstand 29, Überfüllen 24 %, Größe 34 – Dokument 2x so groß wie hier)
   const K=0.5,SD=29*K,SZ=34*K,SP=0.24*SZ,ang=30*Math.PI/180;
   ctx.save();
@@ -28,20 +35,26 @@ function drawSlot(i,forExport){
   ctx.fillStyle='#fff';rr(s.x,s.y,s.w,s.h,16);ctx.fill();
   const ix=s.x+B,iy=s.y+B,iw=s.w-2*B,ih=s.h-2*B;
   ctx.save();rr(ix,iy,iw,ih,8);ctx.clip();
-  if(p.bmp){
-    const sc=Math.max(iw/p.bmp.width,ih/p.bmp.height)*p.zoom;
-    const dw=p.bmp.width*sc,dh=p.bmp.height*sc;
+  if(s.bmp){
+    const sc=Math.max(iw/s.bmp.width,ih/s.bmp.height)*s.zoom;
+    const dw=s.bmp.width*sc,dh=s.bmp.height*sc;
     const mx=(dw-iw)/2,my=(dh-ih)/2;
-    p.ox=Math.max(-mx,Math.min(mx,p.ox));p.oy=Math.max(-my,Math.min(my,p.oy));
-    ctx.drawImage(p.bmp,ix+(iw-dw)/2+p.ox,iy+(ih-dh)/2+p.oy,dw,dh);
+    s.ox=Math.max(-mx,Math.min(mx,s.ox));s.oy=Math.max(-my,Math.min(my,s.oy));
+    ctx.drawImage(s.bmp,ix+(iw-dw)/2+s.ox,iy+(ih-dh)/2+s.oy,dw,dh);
   }else{
     ctx.fillStyle='#e3ece6';ctx.fillRect(ix,iy,iw,ih);
     ctx.fillStyle='#6a8a74';ctx.font='600 56px Barlow,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText('+ Foto '+(i+1),ix+iw/2,iy+ih/2);
   }
   ctx.restore();
-  if(!forExport&&i===state.active){ctx.save();ctx.strokeStyle='#ffd400';ctx.lineWidth=6;ctx.setLineDash([22,14]);rr(s.x-6,s.y-6,s.w+12,s.h+12,20);ctx.stroke();ctx.restore()}
+  if(!forExport&&i===state.active){
+    ctx.save();ctx.strokeStyle='#ffd400';ctx.lineWidth=6;ctx.setLineDash([22,14]);rr(s.x-6,s.y-6,s.w+12,s.h+12,20);ctx.stroke();
+    if(state.mode==='tile'){ctx.setLineDash([]);ctx.fillStyle='#ffd400';ctx.strokeStyle='#333';ctx.lineWidth=4;
+      for(const [cx,cy] of corners(s)){ctx.beginPath();ctx.arc(cx,cy,38,0,7);ctx.fill();ctx.stroke()}}
+    ctx.restore();
+  }
 }
+const corners=s=>[[s.x,s.y],[s.x+s.w,s.y],[s.x,s.y+s.h],[s.x+s.w,s.y+s.h]];
 function wrap(text,font,maxW){
   ctx.font=font;const out=[];
   for(const para of text.split('\n')){
@@ -57,8 +70,7 @@ function wrap(text,font,maxW){
 function render(forExport){
   ctx.clearRect(0,0,W,H);
   if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#0a9f32';ctx.fillRect(0,0,W,H)}
-  for(const i of LAYOUTS[state.layout].order)drawSlot(i,forExport);
-  // Text
+  for(const i of state.order)drawTile(i,forExport);
   ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.shadowColor='transparent';
   const sub=$('sub').value.trim(),title=$('title').value.trim();
   ctx.font=`400 ${TITLE.subSize}px Barlow,sans-serif`;
@@ -72,21 +84,27 @@ function render(forExport){
 }
 const redraw=()=>render(false);
 
-// ---- Slots UI
+// ---- UI
 function buildSlots(){
-  const n=LAYOUTS[state.layout].slots.length,box=$('slots');box.innerHTML='';
-  if(state.active>=n)state.active=0;
-  for(let i=0;i<n;i++){
-    const b=document.createElement('button');b.className='slot'+(i===state.active?' on':'')+(state.photos[i].bmp?' has':'');
-    b.innerHTML='<span>'+(state.photos[i].bmp?'Foto '+(i+1)+' ✎':'+ Foto '+(i+1))+'</span>';
-    if(state.photos[i].thumb)b.style.backgroundImage=`url(${state.photos[i].thumb})`;
-    b.onclick=()=>{state.active=i;if(!state.photos[i].bmp)$('file').click();sync()};
+  const box=$('slots');box.innerHTML='';
+  state.tiles.forEach((t,i)=>{
+    const b=document.createElement('button');b.className='slot'+(i===state.active?' on':'')+(t.bmp?' has':'');
+    b.innerHTML='<span>'+(t.bmp?'Foto '+(i+1)+' ✎':'+ Foto '+(i+1))+'</span>';
+    if(t.thumb)b.style.backgroundImage=`url(${t.thumb})`;
+    b.onclick=()=>{state.active=i;if(!t.bmp)$('file').click();sync()};
     box.appendChild(b);
-  }
+  });
+  const n=state.tiles.length,z=state.order.indexOf(state.active);
+  $('swapL').disabled=state.active<=0;$('swapR').disabled=state.active>=n-1;
+  $('front').disabled=z===n-1;$('back').disabled=z===0;
+  $('delTile').disabled=n<=1;$('addTile').disabled=n>=MAX;
+  document.querySelectorAll('#layouts button').forEach(b=>b.classList.toggle('on',PRESETS[b.dataset.l].length===n&&JSON.stringify(state.tiles.map(t=>[t.x,t.y,t.w,t.h]))===JSON.stringify(PRESETS[b.dataset.l].map(r=>[r.x,r.y,r.w,r.h]))));
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===state.mode));
+  $('hint').textContent=state.mode==='img'?'Ziehen = Bild im Rahmen verschieben · zwei Finger / Regler = zoomen · leere Kachel antippen = Foto wählen':'Ziehen = Kachel verschieben · gelbe Ecken ziehen = Größe ändern · zwei Finger = skalieren';
 }
-function sync(){buildSlots();$('zoom').value=state.photos[state.active].zoom||1;redraw()}
-$('layouts').onclick=e=>{const l=e.target.dataset.l;if(!l)return;state.layout=l;
-  document.querySelectorAll('#layouts button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));sync()};
+function sync(){buildSlots();$('zoom').value=cur().zoom||1;redraw()}
+$('layouts').onclick=e=>{const l=e.target.dataset.l;if(!l)return;applyPreset(l);sync()};
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(!m)return;state.mode=m;sync()};
 $('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let bmp=await createImageBitmap(f);
@@ -94,38 +112,74 @@ $('file').onchange=async e=>{
   if(k<1){const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp=await createImageBitmap(c)}
   const t=document.createElement('canvas');t.width=t.height=120;const tc=t.getContext('2d'),s=Math.max(120/bmp.width,120/bmp.height);
   tc.drawImage(bmp,(120-bmp.width*s)/2,(120-bmp.height*s)/2,bmp.width*s,bmp.height*s);
-  state.photos[state.active]={bmp,zoom:1,ox:0,oy:0,thumb:t.toDataURL('image/jpeg',.7)};
-  // zum nächsten leeren Platz springen
-  const n=LAYOUTS[state.layout].slots.length,nx=[...Array(n).keys()].find(i=>!state.photos[i].bmp);
-  if(nx!==undefined)state.active=nx;
+  Object.assign(cur(),{bmp,zoom:1,ox:0,oy:0,thumb:t.toDataURL('image/jpeg',.7)});
+  const nx=state.tiles.findIndex(x=>!x.bmp);if(nx>=0)state.active=nx;
   sync();
 };
-$('rm').onclick=()=>{state.photos[state.active]={};sync()};
-$('zoom').oninput=e=>{const p=state.photos[state.active];if(p.bmp){p.zoom=+e.target.value;redraw()}};
+$('rm').onclick=()=>{Object.assign(cur(),{bmp:null,thumb:null,zoom:1,ox:0,oy:0});sync()};
+$('zoom').oninput=e=>{const p=cur();if(p.bmp){p.zoom=+e.target.value;redraw()}};
+const PH=['bmp','thumb','zoom','ox','oy'];
+function swapPhotos(i,j){const a=state.tiles[i],b=state.tiles[j];for(const k of PH){[a[k],b[k]]=[b[k],a[k]]}state.active=j;sync()}
+$('swapL').onclick=()=>swapPhotos(state.active,state.active-1);
+$('swapR').onclick=()=>swapPhotos(state.active,state.active+1);
+function moveZ(d){const o=state.order,z=o.indexOf(state.active),n=o.length;
+  o.splice(z,1);o.splice(d>0?n:0,0,state.active);sync()}
+$('front').onclick=()=>moveZ(1);$('back').onclick=()=>moveZ(-1);
+function scaleTile(t,f){const cx=t.x+t.w/2,cy=t.y+t.h/2;t.w=Math.max(MIN,t.w*f);t.h=Math.max(MIN,t.h*f);t.x=cx-t.w/2;t.y=cy-t.h/2;clampTile(t)}
+function clampTile(t){t.w=Math.min(t.w,W+200);t.h=Math.min(t.h,H+200);t.x=Math.max(-t.w+120,Math.min(W-120,t.x));t.y=Math.max(-t.h+120,Math.min(H-120,t.y))}
+$('smaller').onclick=()=>{scaleTile(cur(),.9);redraw()};
+$('bigger').onclick=()=>{scaleTile(cur(),1.1);redraw()};
+$('addTile').onclick=()=>{if(state.tiles.length>=MAX)return;state.tiles.push({x:300,y:700,w:700,h:500,zoom:1,ox:0,oy:0});
+  state.active=state.tiles.length-1;state.order.push(state.active);state.mode='tile';sync()};
+$('delTile').onclick=()=>{if(state.tiles.length<=1)return;const i=state.active;state.tiles.splice(i,1);
+  state.order=state.order.filter(x=>x!==i).map(x=>x>i?x-1:x);state.active=Math.min(i,state.tiles.length-1);sync()};
 ['title','sub'].forEach(id=>$(id).addEventListener('input',redraw));
 
 // ---- Gesten im Canvas
 const ptrs=new Map();let g=null;
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
-function hit(p){const L=LAYOUTS[state.layout];for(const i of [...L.order].reverse()){const s=L.slots[i];if(p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h)return i}return -1}
+function hit(p){for(const i of [...state.order].reverse()){const s=state.tiles[i];if(p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h)return i}return -1}
+function handleAt(p){const s=cur();if(!s||state.mode!=='tile')return -1;let best=-1,bd=115;
+  corners(s).forEach(([x,y],k)=>{const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=k}});return best}
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);const p=pos(e);ptrs.set(e.pointerId,p);
-  if(ptrs.size===1){const i=hit(p);if(i>=0){state.active=i;g={moved:false,start:p,last:p,i};sync();}else g=null}
-  else if(ptrs.size===2&&g){const [a,b]=[...ptrs.values()];g.d=Math.hypot(a.x-b.x,a.y-b.y);g.z=state.photos[g.i].zoom||1;g.moved=true}
+  if(ptrs.size===1){
+    const hk=handleAt(p);
+    if(hk>=0){const s=cur();g={kind:'resize',hk,i:state.active,r0:{x:s.x,y:s.y,w:s.w,h:s.h},start:p,moved:true};return}
+    const i=hit(p);
+    if(i>=0){const was=state.active;state.active=i;const s=cur();g={kind:state.mode,moved:false,start:p,last:p,i,r0:{x:s.x,y:s.y,w:s.w,h:s.h}};if(was!==i)sync()}else g=null;
+  }else if(ptrs.size===2&&g&&g.kind!=='resize'){const [a,b]=[...ptrs.values()];const s=state.tiles[g.i];
+    g.d=Math.hypot(a.x-b.x,a.y-b.y);g.z=s.zoom||1;g.w0=s.w;g.h0=s.h;g.moved=true;g.pinch=true}
 });
 cv.addEventListener('pointermove',e=>{
-  if(!ptrs.has(e.pointerId)||!g)return;const p=pos(e);ptrs.set(e.pointerId,p);const ph=state.photos[g.i];if(!ph.bmp)return;
-  if(ptrs.size>=2&&g.d){const [a,b]=[...ptrs.values()];ph.zoom=Math.max(1,Math.min(4,g.z*Math.hypot(a.x-b.x,a.y-b.y)/g.d));$('zoom').value=ph.zoom}
-  else{ph.ox+=p.x-g.last.x;ph.oy+=p.y-g.last.y;if(Math.hypot(p.x-g.start.x,p.y-g.start.y)>12)g.moved=true}
+  if(!ptrs.has(e.pointerId)||!g)return;const p=pos(e);ptrs.set(e.pointerId,p);const t=state.tiles[g.i];
+  if(g.kind==='resize'){
+    const r=g.r0,dx=p.x-g.start.x,dy=p.y-g.start.y,left=g.hk%2===0,top=g.hk<2;
+    let x1=r.x,y1=r.y,x2=r.x+r.w,y2=r.y+r.h;
+    if(left)x1=Math.min(x1+dx,x2-MIN);else x2=Math.max(x2+dx,x1+MIN);
+    if(top)y1=Math.min(y1+dy,y2-MIN);else y2=Math.max(y2+dy,y1+MIN);
+    Object.assign(t,{x:x1,y:y1,w:x2-x1,h:y2-y1});redraw();return;
+  }
+  if(g.pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const f=Math.hypot(a.x-b.x,a.y-b.y)/g.d;
+    if(g.kind==='tile'){const cx=t.x+t.w/2,cy=t.y+t.h/2;t.w=Math.max(MIN,g.w0*f);t.h=Math.max(MIN,g.h0*f);t.x=cx-t.w/2;t.y=cy-t.h/2;clampTile(t)}
+    else if(t.bmp){t.zoom=Math.max(1,Math.min(4,g.z*f));$('zoom').value=t.zoom}
+    redraw();return}
+  if(ptrs.size>=2)return;
+  if(Math.hypot(p.x-g.start.x,p.y-g.start.y)>12)g.moved=true;
+  if(g.kind==='tile'){t.x=g.r0.x+p.x-g.start.x;t.y=g.r0.y+p.y-g.start.y;clampTile(t)}
+  else if(t.bmp){t.ox+=p.x-g.last.x;t.oy+=p.y-g.last.y}
   g.last=p;redraw();
 });
 const up=e=>{
-  const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
-  if(g&&!g.moved&&ptrs.size===0&&e.type==='pointerup'&&!state.photos[g.i].bmp)$('file').click();
-  if(ptrs.size===0)g=null;
+  ptrs.delete(e.pointerId);
+  if(g&&!g.moved&&ptrs.size===0&&e.type==='pointerup'&&!state.tiles[g.i].bmp)$('file').click();
+  if(ptrs.size===0){if(g&&g.kind==='resize'||g&&g.kind==='tile')buildSlots();g=null}
 };
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('wheel',e=>{e.preventDefault();const p=state.photos[state.active];if(!p.bmp)return;p.zoom=Math.max(1,Math.min(4,p.zoom*(e.deltaY<0?1.05:.95)));$('zoom').value=p.zoom;redraw()},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();const t=cur();
+  if(state.mode==='tile')scaleTile(t,e.deltaY<0?1.04:.96);
+  else if(t.bmp){t.zoom=Math.max(1,Math.min(4,t.zoom*(e.deltaY<0?1.05:.95)));$('zoom').value=t.zoom}
+  redraw()},{passive:false});
 
 // ---- Export
 let blob=null;
@@ -149,4 +203,4 @@ $('share').onclick=async()=>{
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.fonts.load('700 97px Barlow').then(()=>document.fonts.load('400 50px Barlow')).then(redraw);
-bg.onload=redraw;sync();
+bg.onload=redraw;applyPreset('three');sync();

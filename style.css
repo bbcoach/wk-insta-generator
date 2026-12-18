@@ -34,3 +34,6 @@ input[type=range]{flex:1;accent-color:var(--g)}
 .box img{width:100%;border-radius:8px}
 .box p{margin:0;font-size:14px}
 .row .btn{flex:1}
+.modes{margin-top:8px}.modes button{font-size:14px;padding:9px 6px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools button{font-size:15px;padding:10px 6px}
+.tools button:disabled{opacity:.4}
