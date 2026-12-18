@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WK Insta-Generator</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a9f32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WK Insta">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><strong>Westpfalz-Klinikum</strong> · Insta-Generator</header>
+
+<main>
+  <section class="preview">
+    <canvas id="cv" width="1600" height="2000"></canvas>
+    <p class="hint" id="hint">Foto antippen · ziehen = verschieben · zwei Finger / Regler = zoomen</p>
+  </section>
+
+  <section class="panel">
+    <h2>Layout</h2>
+    <div class="seg" id="layouts">
+      <button data-l="three" class="on">3 Fotos</button>
+      <button data-l="two">2 Fotos</button>
+      <button data-l="one">1 Foto</button>
+    </div>
+
+    <h2>Fotos</h2>
+    <div class="slots" id="slots"></div>
+    <div class="row">
+      <label>Zoom <input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label>
+      <button id="rm" class="ghost">Entfernen</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+
+    <h2>Text</h2>
+    <label class="f">Überschrift
+      <textarea id="title" rows="2" placeholder="z. B. Weihnachtszauber von oben">Weihnachtszauber von oben</textarea></label>
+    <label class="f">Unterzeile
+      <input id="sub" type="text" placeholder="z. B. Höhenretter besuchen unsere Kinderklinik" value="Höhenretter besuchen unsere Kinderklinik"></label>
+
+    <button id="export" class="primary">Bild erstellen &amp; teilen</button>
+  </section>
+</main>
+
+<div id="modal" hidden>
+  <div class="box">
+    <img id="result" alt="Fertiges Bild">
+    <p>iPhone/Android: Bild lange drücken → „Bild sichern“, oder:</p>
+    <div class="row">
+      <button id="share" class="primary">Teilen / Speichern</button>
+      <a id="dl" class="btn ghost" download="westpfalz-klinikum-post.jpg">Herunterladen</a>
+    </div>
+    <button id="close" class="ghost">Schließen</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
